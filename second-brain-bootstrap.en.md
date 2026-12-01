@@ -128,9 +128,9 @@ in A.1.7. Never overwrite an existing file without showing it and asking.
 14. **Trial run with the first project** (if named in A.1.6): run the
     routine "get context". The project is unknown to the brain, so you
     offer the onboarding and work through it with the owner; at the end
-    the first cockpit exists in the brain, with index, log line and
-    commit. Without a first project: explain that the first "get context"
-    for an unknown project starts the onboarding.
+    the first cockpit exists in the brain, with router row, index, log
+    line and commit. Without a first project: explain that the first
+    "get context" for an unknown project starts the onboarding.
 
 ### A.4 Acceptance
 
@@ -166,7 +166,7 @@ Order and paths. Replace `<BRAIN>` and `<PYTHON>` when writing.
 | `<BRAIN>/wiki/topics/guide.md` | usage in five minutes |
 | `<BRAIN>/wiki/topics/project-docs-standard.md` | where md files belong in projects |
 | `<BRAIN>/system/scripts/brain_index.py` | generates system/generated/catalog.md |
-| `<BRAIN>/system/scripts/brain_lint.py` | integrity: front matter, links, catalog, raw hashes |
+| `<BRAIN>/system/scripts/brain_lint.py` | integrity: front matter, links, catalog, router, raw hashes |
 | `<BRAIN>/system/scripts/brain_doku_check.py` | checks a project repo against the docs standard |
 | `<BRAIN>/AGENTS.md` | the two routines verbatim, for all tools |
 | `~/.claude/CLAUDE.md` (append) | Claude Code only: signpost |
@@ -676,7 +676,8 @@ Path: `<BRAIN>/system/scripts/brain_lint.py`
 """Integritätsprüfung des Brains. Exit 0 = grün, 1 = Fehler.
 
 Prüft: Frontmatter (wiki/), interne Links, Katalog-Abdeckung,
-Unveränderlichkeit von raw/ (Hash-Register, neue Dateien werden
+Router-Abdeckung (jedes Projekt-Cockpit hat eine Zeile in maps/index.md
+und umgekehrt), Unveränderlichkeit von raw/ (Hash-Register, neue Dateien werden
 automatisch registriert — das ist der einzige Schreibvorgang).
 Sprache der Ausgaben: system/lang ("de" oder "en"), Standard deutsch."""
 
@@ -687,13 +688,16 @@ from pathlib import Path
 
 BRAIN = Path(__file__).resolve().parents[2]
 CATALOG = BRAIN / "system" / "generated" / "catalog.md"
+ROUTER = BRAIN / "maps" / "index.md"
 HASHES = BRAIN / "system" / "generated" / "raw-hashes.txt"
 
 VALID_TYPES = {"project-cockpit", "decision", "topic", "source", "note"}
 VALID_STATUS = {"active", "done", "stale"}
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 WIKILINK = re.compile(r"\[\[([^\]|#]+?)(?:[|#][^\]]*)?\]\]")
+CODE = re.compile(r"```.*?```|`[^`\n]+`", re.S)
 MDLINK = re.compile(r"\]\(([^)\s]+)\)")
+ROUTER_ROW = re.compile(r"wiki/projects/([^/\s|]+)/cockpit(?:\.md)?")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from brain_index import lang, parse_frontmatter  # noqa: E402
@@ -710,6 +714,9 @@ MSG = {
         "catalog_none": "catalog.md fehlt — brain_index.py noch nie gelaufen?",
         "catalog_missing": "Katalog: {p} fehlt — brain_index.py laufen lassen",
         "catalog_stale": "Katalog: {p} existiert nicht mehr — brain_index.py laufen lassen",
+        "router_none": "maps/index.md fehlt — Router-Abdeckung nicht prüfbar",
+        "router_missing": "Router: Projekt '{s}' hat ein Cockpit, aber keine Zeile in maps/index.md",
+        "router_stale": "Router: Zeile für '{s}' in maps/index.md, aber wiki/projects/{s}/cockpit.md fehlt",
         "raw_changed": "raw/ VERLETZT: {rel} wurde verändert (raw ist unveränderlich)",
         "raw_new": "raw/ neu registriert: {rel}",
         "raw_deleted": "raw/ VERLETZT: {rel} wurde gelöscht (raw ist unveränderlich)",
@@ -728,6 +735,9 @@ MSG = {
         "catalog_none": "catalog.md missing — has brain_index.py ever run?",
         "catalog_missing": "catalog: {p} missing — run brain_index.py",
         "catalog_stale": "catalog: {p} no longer exists — run brain_index.py",
+        "router_none": "maps/index.md missing — cannot check router coverage",
+        "router_missing": "router: project '{s}' has a cockpit but no row in maps/index.md",
+        "router_stale": "router: row for '{s}' in maps/index.md, but wiki/projects/{s}/cockpit.md is missing",
         "raw_changed": "raw/ VIOLATED: {rel} was modified (raw is immutable)",
         "raw_new": "raw/ newly registered: {rel}",
         "raw_deleted": "raw/ VIOLATED: {rel} was deleted (raw is immutable)",
@@ -791,7 +801,11 @@ def check_links():
     for p in pages:
         rel = p.relative_to(BRAIN).as_posix()
         text = p.read_text(encoding="utf-8")
-        for m in WIKILINK.finditer(text):
+        # Code in Backticks ist kein Verweis (z. B. `[[region]]`). log.md ist
+        # fortgeschriebene Historie und lässt sich nicht nachträglich korrigieren;
+        # dort werden Wikilinks deshalb nicht geprüft.
+        wikilinks = () if rel == "log.md" else WIKILINK.finditer(CODE.sub("", text))
+        for m in wikilinks:
             target = m.group(1).strip()
             ok = (
                 target in by_stem
@@ -820,6 +834,24 @@ def check_catalog():
         err(t("catalog_missing", p=missing))
     for stale in sorted(listed - actual):
         err(t("catalog_stale", p=stale))
+
+
+def check_router():
+    """Der Router ist Stufe 1 der Suchleiter: Jedes Projekt mit Cockpit
+    braucht dort eine Tabellenzeile, und jede Zeile ein Cockpit."""
+    if not ROUTER.exists():
+        warn(t("router_none"))
+        return
+    listed = set()
+    for line in ROUTER.read_text(encoding="utf-8").splitlines():
+        if line.lstrip().startswith("|"):
+            listed.update(ROUTER_ROW.findall(line))
+    projects = BRAIN / "wiki" / "projects"
+    actual = {p.parent.name for p in projects.glob("*/cockpit.md")} if projects.is_dir() else set()
+    for slug in sorted(actual - listed):
+        err(t("router_missing", s=slug))
+    for slug in sorted(listed - actual):
+        err(t("router_stale", s=slug))
 
 
 def check_raw():
@@ -855,6 +887,7 @@ def main() -> int:
     check_frontmatter()
     check_links()
     check_catalog()
+    check_router()
     check_raw()
     for w in warnings:
         print(t("warn", m=w))
@@ -1089,7 +1122,8 @@ Load small, dig in deliberately — never read the whole brain folder.
      c) Create the cockpit page condensed (state, decisions with their
         why, open points, pitfalls, live sources); with a lot of material
         also `decisions.md`/`gotchas.md`.
-     d) Finish like a handoff: brain_index.py, log line
+     d) Finish like a handoff: row in the router
+        (`<BRAIN>/maps/index.md`), brain_index.py, log line
         (`ingest | <project> onboarding`), git commit in the brain.
      One project per onboarding — no big bang across several folders.
 3. **Summarise and ask:** give the state, latest decisions and open
@@ -1130,6 +1164,9 @@ Save the current session state into the Second Brain under
      silently.
    - Target: under ~150 lines. If it grows beyond that, move details to
      `decisions.md` / `gotchas.md` in the same folder.
+   - New cockpit: add a row to the router `<BRAIN>/maps/index.md`,
+     form `| <project> | wiki/projects/<project>/cockpit.md | active |`
+     (the lint reports a cockpit without a router row as an error).
 4. **Check the docs standard — mandatory, deterministic:**
    ```
    <PYTHON> <BRAIN>/system/scripts/brain_doku_check.py <project folder>
@@ -1149,6 +1186,8 @@ Save the current session state into the Second Brain under
    - `<PYTHON> <BRAIN>/system/scripts/brain_index.py`
    - Append a log line to `<BRAIN>/log.md`:
      `## [YYYY-MM-DD] handoff | <project>` + 1–3 lines of content
+   - `<PYTHON> <BRAIN>/system/scripts/brain_lint.py`
+     (must be green; fix or report errors before the commit)
    - `git -C <BRAIN> add -A`
    - `git -C <BRAIN> commit -m "handoff: <project>"`
 
@@ -1214,7 +1253,8 @@ Load small, dig in deliberately — never read the whole brain folder.
      c) Create the cockpit page condensed (state, decisions with their
         why, open points, pitfalls, live sources); with a lot of material
         also `decisions.md`/`gotchas.md`.
-     d) Finish like a handoff: brain_index.py, log line
+     d) Finish like a handoff: row in the router
+        (`<BRAIN>/maps/index.md`), brain_index.py, log line
         (`ingest | <project> onboarding`), git commit in the brain.
      One project per onboarding — no big bang across several folders.
 3. **Summarise and ask:** give the state, latest decisions and open
@@ -1259,6 +1299,9 @@ Save the current session state into the Second Brain under
      silently.
    - Target: under ~150 lines. If it grows beyond that, move details to
      `decisions.md` / `gotchas.md` in the same folder.
+   - New cockpit: add a row to the router `<BRAIN>/maps/index.md`,
+     form `| <project> | wiki/projects/<project>/cockpit.md | active |`
+     (the lint reports a cockpit without a router row as an error).
 4. **Check the docs standard — mandatory, deterministic:**
    ```
    <PYTHON> <BRAIN>/system/scripts/brain_doku_check.py <project folder>
@@ -1278,6 +1321,8 @@ Save the current session state into the Second Brain under
    - `<PYTHON> <BRAIN>/system/scripts/brain_index.py`
    - Append a log line to `<BRAIN>/log.md`:
      `## [YYYY-MM-DD] handoff | <project>` + 1–3 lines of content
+   - `<PYTHON> <BRAIN>/system/scripts/brain_lint.py`
+     (must be green; fix or report errors before the commit)
    - `git -C <BRAIN> add -A`
    - `git -C <BRAIN> commit -m "handoff: <project>"`
 
@@ -1287,4 +1332,4 @@ offer them proactively when something substantial has been decided.
 
 ---
 
-End of the bootstrap file. Generated from the Second Brain Kit on 2026-09-06.
+End of the bootstrap file. Generated from the Second Brain Kit on 2026-11-30.

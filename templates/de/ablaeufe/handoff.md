@@ -16,6 +16,9 @@ Sichere den aktuellen Session-Stand ins Second Brain unter
      `⚠️ KONFLIKT`-Block markieren, nie still überschreiben.
    - Ziel: unter ~150 Zeilen. Wächst es darüber, Details in
      `decisions.md` / `gotchas.md` im selben Ordner auslagern.
+   - Neues Cockpit: Zeile im Router `<BRAIN>/maps/index.md` ergänzen,
+     Form `| <projekt> | wiki/projects/<projekt>/cockpit.md | aktiv |`
+     (der Lint meldet ein Cockpit ohne Router-Zeile als Fehler).
 4. **Doku-Standard prüfen — Pflicht, deterministisch:**
    ```
    python3-64.exe <BRAIN>/system/scripts/brain_doku_check.py <projektordner>
@@ -35,6 +38,8 @@ Sichere den aktuellen Session-Stand ins Second Brain unter
    - `python3-64.exe <BRAIN>/system/scripts/brain_index.py`
    - Log-Zeile an `<BRAIN>/log.md` anhängen:
      `## [YYYY-MM-DD] handoff | <projekt>` + 1–3 Zeilen Inhalt
+   - `python3-64.exe <BRAIN>/system/scripts/brain_lint.py`
+     (muss grün sein; Fehler vor dem Commit beheben oder melden)
    - `git -C <BRAIN> add -A`
    - `git -C <BRAIN> commit -m "handoff: <projekt>"`
 

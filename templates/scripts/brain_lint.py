@@ -2,7 +2,8 @@
 """Integritätsprüfung des Brains. Exit 0 = grün, 1 = Fehler.
 
 Prüft: Frontmatter (wiki/), interne Links, Katalog-Abdeckung,
-Unveränderlichkeit von raw/ (Hash-Register, neue Dateien werden
+Router-Abdeckung (jedes Projekt-Cockpit hat eine Zeile in maps/index.md
+und umgekehrt), Unveränderlichkeit von raw/ (Hash-Register, neue Dateien werden
 automatisch registriert — das ist der einzige Schreibvorgang).
 Sprache der Ausgaben: system/lang ("de" oder "en"), Standard deutsch."""
 
@@ -13,13 +14,16 @@ from pathlib import Path
 
 BRAIN = Path(__file__).resolve().parents[2]
 CATALOG = BRAIN / "system" / "generated" / "catalog.md"
+ROUTER = BRAIN / "maps" / "index.md"
 HASHES = BRAIN / "system" / "generated" / "raw-hashes.txt"
 
 VALID_TYPES = {"project-cockpit", "decision", "topic", "source", "note"}
 VALID_STATUS = {"active", "done", "stale"}
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 WIKILINK = re.compile(r"\[\[([^\]|#]+?)(?:[|#][^\]]*)?\]\]")
+CODE = re.compile(r"```.*?```|`[^`\n]+`", re.S)
 MDLINK = re.compile(r"\]\(([^)\s]+)\)")
+ROUTER_ROW = re.compile(r"wiki/projects/([^/\s|]+)/cockpit(?:\.md)?")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from brain_index import lang, parse_frontmatter  # noqa: E402
@@ -36,6 +40,9 @@ MSG = {
         "catalog_none": "catalog.md fehlt — brain_index.py noch nie gelaufen?",
         "catalog_missing": "Katalog: {p} fehlt — brain_index.py laufen lassen",
         "catalog_stale": "Katalog: {p} existiert nicht mehr — brain_index.py laufen lassen",
+        "router_none": "maps/index.md fehlt — Router-Abdeckung nicht prüfbar",
+        "router_missing": "Router: Projekt '{s}' hat ein Cockpit, aber keine Zeile in maps/index.md",
+        "router_stale": "Router: Zeile für '{s}' in maps/index.md, aber wiki/projects/{s}/cockpit.md fehlt",
         "raw_changed": "raw/ VERLETZT: {rel} wurde verändert (raw ist unveränderlich)",
         "raw_new": "raw/ neu registriert: {rel}",
         "raw_deleted": "raw/ VERLETZT: {rel} wurde gelöscht (raw ist unveränderlich)",
@@ -54,6 +61,9 @@ MSG = {
         "catalog_none": "catalog.md missing — has brain_index.py ever run?",
         "catalog_missing": "catalog: {p} missing — run brain_index.py",
         "catalog_stale": "catalog: {p} no longer exists — run brain_index.py",
+        "router_none": "maps/index.md missing — cannot check router coverage",
+        "router_missing": "router: project '{s}' has a cockpit but no row in maps/index.md",
+        "router_stale": "router: row for '{s}' in maps/index.md, but wiki/projects/{s}/cockpit.md is missing",
         "raw_changed": "raw/ VIOLATED: {rel} was modified (raw is immutable)",
         "raw_new": "raw/ newly registered: {rel}",
         "raw_deleted": "raw/ VIOLATED: {rel} was deleted (raw is immutable)",
@@ -117,7 +127,11 @@ def check_links():
     for p in pages:
         rel = p.relative_to(BRAIN).as_posix()
         text = p.read_text(encoding="utf-8")
-        for m in WIKILINK.finditer(text):
+        # Code in Backticks ist kein Verweis (z. B. `[[region]]`). log.md ist
+        # fortgeschriebene Historie und lässt sich nicht nachträglich korrigieren;
+        # dort werden Wikilinks deshalb nicht geprüft.
+        wikilinks = () if rel == "log.md" else WIKILINK.finditer(CODE.sub("", text))
+        for m in wikilinks:
             target = m.group(1).strip()
             ok = (
                 target in by_stem
@@ -146,6 +160,24 @@ def check_catalog():
         err(t("catalog_missing", p=missing))
     for stale in sorted(listed - actual):
         err(t("catalog_stale", p=stale))
+
+
+def check_router():
+    """Der Router ist Stufe 1 der Suchleiter: Jedes Projekt mit Cockpit
+    braucht dort eine Tabellenzeile, und jede Zeile ein Cockpit."""
+    if not ROUTER.exists():
+        warn(t("router_none"))
+        return
+    listed = set()
+    for line in ROUTER.read_text(encoding="utf-8").splitlines():
+        if line.lstrip().startswith("|"):
+            listed.update(ROUTER_ROW.findall(line))
+    projects = BRAIN / "wiki" / "projects"
+    actual = {p.parent.name for p in projects.glob("*/cockpit.md")} if projects.is_dir() else set()
+    for slug in sorted(actual - listed):
+        err(t("router_missing", s=slug))
+    for slug in sorted(listed - actual):
+        err(t("router_stale", s=slug))
 
 
 def check_raw():
@@ -181,6 +213,7 @@ def main() -> int:
     check_frontmatter()
     check_links()
     check_catalog()
+    check_router()
     check_raw()
     for w in warnings:
         print(t("warn", m=w))

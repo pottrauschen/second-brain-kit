@@ -133,9 +133,10 @@ bestehende Datei, ohne sie gezeigt und gefragt zu haben.
 14. **Probelauf mit dem ersten Projekt** (falls in A.1.6 genannt): Führe
     den Ablauf „Kontext laden" aus. Das Projekt ist dem Brain unbekannt,
     also bietest du das Onboarding an und arbeitest es mit dem Owner
-    durch; am Ende steht das erste Cockpit im Brain, mit Index, Log-Zeile
-    und Commit. Ohne erstes Projekt: erkläre, dass das erste „Kontext
-    laden" für ein unbekanntes Projekt das Onboarding startet.
+    durch; am Ende steht das erste Cockpit im Brain, mit Router-Zeile,
+    Index, Log-Zeile und Commit. Ohne erstes Projekt: erkläre, dass das
+    erste „Kontext laden" für ein unbekanntes Projekt das Onboarding
+    startet.
 
 ### A.4 Abnahme
 

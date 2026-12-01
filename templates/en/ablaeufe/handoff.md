@@ -17,6 +17,9 @@ Save the current session state into the Second Brain under
      silently.
    - Target: under ~150 lines. If it grows beyond that, move details to
      `decisions.md` / `gotchas.md` in the same folder.
+   - New cockpit: add a row to the router `<BRAIN>/maps/index.md`,
+     form `| <project> | wiki/projects/<project>/cockpit.md | active |`
+     (the lint reports a cockpit without a router row as an error).
 4. **Check the docs standard — mandatory, deterministic:**
    ```
    python3-64.exe <BRAIN>/system/scripts/brain_doku_check.py <project folder>
@@ -36,6 +39,8 @@ Save the current session state into the Second Brain under
    - `python3-64.exe <BRAIN>/system/scripts/brain_index.py`
    - Append a log line to `<BRAIN>/log.md`:
      `## [YYYY-MM-DD] handoff | <project>` + 1–3 lines of content
+   - `python3-64.exe <BRAIN>/system/scripts/brain_lint.py`
+     (must be green; fix or report errors before the commit)
    - `git -C <BRAIN> add -A`
    - `git -C <BRAIN> commit -m "handoff: <project>"`
 

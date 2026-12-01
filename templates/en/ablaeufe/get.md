@@ -22,7 +22,8 @@ Load small, dig in deliberately — never read the whole brain folder.
      c) Create the cockpit page condensed (state, decisions with their
         why, open points, pitfalls, live sources); with a lot of material
         also `decisions.md`/`gotchas.md`.
-     d) Finish like a handoff: brain_index.py, log line
+     d) Finish like a handoff: row in the router
+        (`<BRAIN>/maps/index.md`), brain_index.py, log line
         (`ingest | <project> onboarding`), git commit in the brain.
      One project per onboarding — no big bang across several folders.
 3. **Summarise and ask:** give the state, latest decisions and open

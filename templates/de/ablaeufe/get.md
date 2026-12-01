@@ -21,7 +21,8 @@ Klein laden, gezielt vertiefen — nie den ganzen Brain-Ordner einlesen.
      c) Cockpit-Seite verdichtet erstellen (Stand, Entscheidungen mit
         Warum, offene Punkte, Stolperfallen, Live-Quellen); bei viel
         Material zusätzlich `decisions.md`/`gotchas.md`.
-     d) Abschluss wie beim Handoff: brain_index.py, Log-Zeile
+     d) Abschluss wie beim Handoff: Zeile im Router
+        (`<BRAIN>/maps/index.md`), brain_index.py, Log-Zeile
         (`ingest | <projekt> onboarding`), git commit im Brain.
      Ein Projekt pro Onboarding — kein Big-Bang über mehrere Ordner.
 3. **Zusammenfassen und fragen:** Stand, letzte Entscheidungen und

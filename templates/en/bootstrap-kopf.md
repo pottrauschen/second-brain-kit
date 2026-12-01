@@ -128,9 +128,9 @@ in A.1.7. Never overwrite an existing file without showing it and asking.
 14. **Trial run with the first project** (if named in A.1.6): run the
     routine "get context". The project is unknown to the brain, so you
     offer the onboarding and work through it with the owner; at the end
-    the first cockpit exists in the brain, with index, log line and
-    commit. Without a first project: explain that the first "get context"
-    for an unknown project starts the onboarding.
+    the first cockpit exists in the brain, with router row, index, log
+    line and commit. Without a first project: explain that the first
+    "get context" for an unknown project starts the onboarding.
 
 ### A.4 Acceptance
 
